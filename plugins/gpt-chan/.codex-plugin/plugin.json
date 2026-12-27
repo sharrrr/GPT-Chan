@@ -1,0 +1,16 @@
+{
+  "name": "gpt-chan",
+  "version": "0.1.0",
+  "description": "GPT Chan · 防御龙，Windows Codex 窗口里的小肥龙。",
+  "hooks": "./hooks/hooks.json",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "GPT Chan",
+    "shortDescription": "会叠甲的防御龙，摸头、换装和本地会话状态卡。",
+    "longDescription": "插件在已受信任的本地会话启动钩子中唤起 Windows 外观程序。模型吐槽和消息摘录默认关闭。",
+    "category": "Productivity",
+    "composerIcon": "./runtime/assets/gpt-onesie/idle.png",
+    "logo": "./runtime/assets/gpt-onesie/idle.png",
+    "brandColor": "#715FA9"
+  }
+}

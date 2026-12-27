@@ -1,0 +1,20 @@
+{
+  "name": "sharrrr-pets",
+  "interface": {
+    "displayName": "sharrrr · GPT Chan"
+  },
+  "plugins": [
+    {
+      "name": "gpt-chan",
+      "source": {
+        "source": "local",
+        "path": "./plugins/gpt-chan"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "description": "Open GPT Chan in Windows Codex Desktop. No message content is passed to the companion.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "^(startup|resume|clear)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "true",
+            "commandWindows": "node.exe -e \"const p=require('node:path'),r=process.env.PLUGIN_ROOT||process.env.CLAUDE_PLUGIN_ROOT;if(r&&p.isAbsolute(r))require(p.join(r,'hooks','start.cjs'))()\"",
+            "timeout": 8
+          }
+        ]
+      }
+    ]
+  }
+}
