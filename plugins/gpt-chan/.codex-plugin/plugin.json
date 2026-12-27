@@ -1,6 +1,6 @@
 {
   "name": "gpt-chan",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "GPT Chan · 防御龙，Windows Codex 窗口里的小肥龙。",
   "hooks": "./hooks/hooks.json",
   "skills": "./skills/",

@@ -23,6 +23,15 @@ internal sealed partial class Pet {
    ("reset_nope","今日摸头额度已耗尽。"),
    ("reset_hope","嘘。我给你重置了，假装刚来。"),
  };
+ static readonly (string Image,string Line)[] patSecret={
+   ("asking","我注意到你是中国人。"),
+   ("puffed","但这并不意味着……"),
+   ("thinking","……"),
+   ("pat","算了，摸摸头吧。"),
+ };
+ Func<bool> rollPatSecret=()=>Random.Shared.Next(100)==0;
+ int secretIndex;
+ long secretReadyAt;
  bool reconnecting;
  long motionUntil,stamp,bubbleStart;
  double compressionLeft,launchBoost;
@@ -84,11 +93,11 @@ internal sealed partial class Pet {
   int level;
   string text;
   if(!pat){
-    lastPoke=now;patCount=0;reconnecting=false;count=Math.Min(count+1,7);level=count;
+    lastPoke=now;patCount=secretIndex=0;reconnecting=false;count=Math.Min(count+1,7);level=count;
     text=lines[level];pose=pokes[level];
     if(opt.Style()!="gpt-onesie"&&level>=4)pose=level switch{4=>"annoyed",5=>"redhot",6=>"sulk",_=>"sleeping"};
   }else{
-    if(now-lastPat>7000){patCount=0;reconnecting=false;}
+    if(now-lastPat>7000){patCount=secretIndex=0;reconnecting=false;}
     lastPat=now;
     if(reconnecting){
      level=9;pose="pat";text="连接已恢复。";
@@ -97,9 +106,16 @@ internal sealed partial class Pet {
      level=8;text="……正在重新连接。";pose="coaxed";reconnecting=true;
     }
     else{
-     level=9;(pose,text)=patLoop[patCount];
-     patCount=(patCount+1)%patLoop.Length;
-     count=0;
+     level=9;count=0;
+     if(opt.Silent||showingHud)secretIndex=0;
+     if(!opt.Silent&&!showingHud&&(secretIndex>0||(now>=secretReadyAt&&rollPatSecret()))){
+       if(secretIndex==0)secretReadyAt=now+600_000;
+       (pose,text)=patSecret[secretIndex];
+       secretIndex=(secretIndex+1)%patSecret.Length;
+     }else{
+       (pose,text)=patLoop[patCount];
+       patCount=(patCount+1)%patLoop.Length;
+     }
     }
   }
   poseUntil=now+(level==7?8000:3200);quietUntil=now+3500;

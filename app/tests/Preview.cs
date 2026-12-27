@@ -48,12 +48,14 @@ internal sealed partial class Pet {
   }
   var box=(Grid)Content;
   box.Background=Brush("#18151F");
+  rollPatSecret=()=>throw new Exception("unexpected draw during recovery");
   for(int j=1;j<=9;j++){
    Touch(j>7);cloud.BeginAnimation(OpacityProperty,null);cloud.Opacity=1;
    if(pose!= (j<8?pokes[j]:j==8?"coaxed":"pat"))throw new Exception("pose "+j);
    Shot(box,"step"+j,(int)Math.Ceiling(Width),(int)Math.Ceiling(Height));
   }
   if(speech.Text!="连接已恢复。")throw new Exception("recovery");
+  rollPatSecret=()=>false;
   foreach(var style in Options.Keys.Skip(1)){
     opt.Outfit=style;
     for(int j=0;j<patLoop.Length*2;j++){
@@ -66,6 +68,23 @@ internal sealed partial class Pet {
   Touch(false);Touch(true);
   if(speech.Text!=patLoop[0].Line)throw new Exception("poke reset");
   Console.WriteLine("PASS: two full pat loops per costume, recovery and timeout");
+  rollPatSecret=()=>true;
+  foreach(var style in Options.Keys.Skip(1)){
+    opt.Outfit=style;secretReadyAt=0;
+    foreach(var line in patSecret){
+      Touch(true);
+      if(speech.Text!=line.Line||current!=ArtKey(style,line.Image))throw new Exception("secret pat "+style);
+    }
+    Touch(true);
+    if(speech.Text!=patLoop[1].Line||secretReadyAt<=Now)throw new Exception("secret cooldown or resume");
+    secretReadyAt=0;Touch(true);lastPat=Now-7100;Touch(true);
+    if(speech.Text!=patLoop[0].Line||secretIndex!=0)throw new Exception("secret timeout");
+    secretReadyAt=0;Touch(true);Touch(false);Touch(true);
+    if(speech.Text!=patLoop[0].Line||secretIndex!=0)throw new Exception("secret poke interrupt");
+  }
+  opt.Silent=true;secretReadyAt=0;Touch(true);
+  if(secretReadyAt!=0||secretIndex!=0)throw new Exception("silent secret");
+  Console.WriteLine("PASS: secret in all costumes, cooldown, resume, timeout, poke and silence");
   opt=new();
   var fly=MenuPanel(); Shot(fly,"flyout",258,468); Shot(MenuPanel(true),"clothes",258,468);
   var usage=JsonSerializer.Deserialize<JsonElement>("""

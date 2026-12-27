@@ -96,7 +96,7 @@ internal sealed partial class Pet {
      var c=Btn("",()=>{draft.Outfit=Options.Keys[idx];Page(2);},draft.Outfit==Options.Keys[j]);c.Content=panel;cards.Children.Add(c);
     }
    }else{
-    TitleText("GPT Chan   0.1.0");
+    TitleText("GPT Chan   0.1.1");
     Hint("摸头点帽子，戳脸点眼睛下方。连戳七下，再摸两次。她会在前台 Codex 窗口里出现，切到别的应用时留在 Codex 里。");
     Hint("没有长期记忆。仅在本机保存设置、时间和估算用量。当前窗口无法唯一匹配时不读取会话。关闭 AI 后，点击反馈仍可正常使用。");
     Hint("原设 ZipZipPipe。立绘来自 CrossPet / lokicorvus 及贡献者，含三张非商业二创，CC BY-NC-SA 4.0。交互参考 Hagemi Pet。本项目为非官方社区版。");
