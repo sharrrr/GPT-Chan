@@ -29,7 +29,7 @@ internal sealed partial class Pet {
    ("thinking","……"),
    ("pat","算了，摸摸头吧。"),
  };
- Func<bool> rollPatSecret=()=>Random.Shared.Next(100)==0;
+ Func<int> patRoll=()=>Random.Shared.Next(100);
  int secretIndex;
  long secretReadyAt;
  bool reconnecting;
@@ -65,9 +65,9 @@ internal sealed partial class Pet {
   if(e.ChangedButton!=MouseButton.Left)return;
   var hit=e.GetPosition(body);head=hit.Y<bodyHeight-size*.70;
   sign=hit.X<body.ActualWidth*.46?1:hit.X>body.ActualWidth*.54?-1:-sign;
-  pressed=true;drag=false;pressedAt=Now;hoverAt=0;HideBubble();
+  pressed=true;drag=false;pressedAt=Now;hoverAt=0;if(!Holding&&!Fresh)HideBubble();
   CodexFocus.GetCursorPos(out start);BeginGrip();
-  compressionLeft=0;
+  if(revealAt==0)compressionLeft=0;
   WakeMotion();
   press.v=Math.Clamp(press.v*.5+(head?5:11),-3,17);speed=Math.Min(0,speed);
   body.CaptureMouse();e.Handled=true;
@@ -94,49 +94,63 @@ internal sealed partial class Pet {
  }
  void Touch(bool pat,double charge=0){
   var now=Now;hoverAt=0;
-  if(now-lastPoke>14000)count=0;
+  if(FreshTouch())return;
+  AdvanceAnswer(now);
+  bool repeat=Holding;
   int level;
-  string text;
-  if(!pat){
-    lastPoke=now;patCount=secretIndex=0;reconnecting=false;count=Math.Min(count+1,7);level=count;
-    text=lines[level];pose=pokes[level];
-    if(opt.Style()!="gpt-onesie"&&level>=4)pose=level switch{4=>"annoyed",5=>"redhot",6=>"sulk",_=>"sleeping"};
+  if(lowWeek){
+    level=repeat?7:LowTouch(pat,now);
   }else{
-    if(now-lastPat>7000){patCount=secretIndex=0;reconnecting=false;}
-    lastPat=now;
-    if(reconnecting){
-     level=9;pose="pat";text="连接已恢复。";
-     reconnecting=false;count=patCount=0;
-    }else if(count>=4){
-     level=8;text="……正在重新连接。";pose="coaxed";reconnecting=true;
+    if(now-lastPoke>14000)count=0;
+    string text;
+    if(!pat){
+      lastPoke=now;patCount=secretIndex=0;reconnecting=false;count=Math.Min(count+1,7);level=count;
+      text=lines[level];pose=pokes[level];
+      if(ActiveStyle!="gpt-onesie"&&level>=4)pose=level switch{4=>"annoyed",5=>"redhot",6=>"sulk",_=>"sleeping"};
+    }else{
+      if(now-lastPat>7000){patCount=secretIndex=0;reconnecting=false;}
+      lastPat=now;
+      if(reconnecting){
+       level=9;pose="pat";text="连接已恢复。";
+       reconnecting=false;count=patCount=0;
+      }else if(count>=4){
+       level=8;text="……正在重新连接。";pose="coaxed";reconnecting=true;
+      }
+      else{
+       level=9;count=0;
+       bool canSpeak=!opt.Silent&&!showingHud;
+       if(!canSpeak)secretIndex=0;
+       int roll=canSpeak&&secretIndex==0?patRoll():-1;
+       if(secretIndex>0||(roll==0&&now>=secretReadyAt)){
+         if(secretIndex==0)secretReadyAt=now+600_000;
+         (pose,text)=patSecret[secretIndex];
+         secretIndex=(secretIndex+1)%patSecret.Length;
+       }else{
+         (pose,text)=patLoop[patCount];
+         patCount=(patCount+1)%patLoop.Length;
+       }
+      }
     }
-    else{
-     level=9;count=0;
-     if(opt.Silent||showingHud)secretIndex=0;
-     if(!opt.Silent&&!showingHud&&(secretIndex>0||(now>=secretReadyAt&&rollPatSecret()))){
-       if(secretIndex==0)secretReadyAt=now+600_000;
-       (pose,text)=patSecret[secretIndex];
-       secretIndex=(secretIndex+1)%patSecret.Length;
-     }else{
-       (pose,text)=patLoop[patCount];
-       patCount=(patCount+1)%patLoop.Length;
-     }
-    }
+    poseUntil=now+(level==7?8000:3200);quietUntil=now+3500;
+    SetImage(pose);Say(text,level==7?4600:3000);
   }
-  poseUntil=now+(level==7?8000:3200);quietUntil=now+3500;
-  SetImage(pose);Say(text,level==7?4600:3000);
   combo=now-lastTap<330?Math.Min(3,combo+1):0;lastTap=now;
   (jump,torque,freq,damping)=bounce[level];
   if(opt.Motion=="减少动效")return;
   WakeMotion();
+  if(repeat){
+    if(revealAt==0){press.v=Math.Min(press.v+4,13);speed=Math.Max(speed,.24);}
+    return;
+  }
   launchBoost=1+charge*.32+combo*.08;
   launchLevel=level;
   // For taps faster than one paint, finish the compression over a few
   // milliseconds rather than snapping straight to a squashed pose.
   double target=pat?.44:.91;
   compressionLeft=.042*Math.Clamp(1-press.x/target,0,1);
+  if(revealAt!=0)compressionLeft=.15;
   if(compressionLeft<=.001){compressionLeft=0;Launch();}
-  Burst(level);
+  if(!lowWeek||pat)Burst(level);
  }
  void Launch(){
   int level=launchLevel;
@@ -152,7 +166,9 @@ internal sealed partial class Pet {
   var tick=Stopwatch.GetTimestamp();
   double dt=stamp==0?0:Math.Min((tick-stamp)/(double)Stopwatch.Frequency,.055);
   stamp=tick;
+  double elapsed=dt;
   long now=Now;
+  AdvanceAnswer(now);
   if(settleAt!=0)Settle(now);
   if(bubbleStart!=0){
     double progress=Math.Clamp((now-bubbleStart)/95d,0,1);
@@ -162,10 +178,10 @@ internal sealed partial class Pet {
   if(opt.Motion=="减少动效"){
    compressionLeft=lift=speed=0;press=lean=rock=default;
    scale.ScaleX=Facing;scale.ScaleY=1;slide.X=0;slide.Y=-size*.0028*Math.Abs(edgeTilt);turn.Angle=edgeTilt;
-   UpdateParticles(long.MaxValue);return;
+   UpdateDrops(0);UpdateParticles(long.MaxValue);return;
   }
   double gaze=0;
-  if(opt.Gaze&&now-lastTap>900&&!pressed&&CodexFocus.GetCursorPos(out var cursor)){
+  if(!Fresh&&opt.Gaze&&now-lastTap>900&&!pressed&&CodexFocus.GetCursorPos(out var cursor)){
     var area=CodexFocus.Bounds(handle);
     if(!area.IsEmpty)gaze=Math.Clamp((cursor.x-area.X-area.Width*.5-bodyShift.X*dpi)/(size*dpi),-1,1)*1.8;
   }
@@ -186,14 +202,15 @@ internal sealed partial class Pet {
     lean.Step(pressed?sign*(head?-3:2.4):gaze,pressed?26:freq*.81,pressed?.70:damping+.05,h);
     rock.Step(0,count==5?44:34,count==6?.18:.27,h);
   }
-  Paint();
+  Paint();UpdateDrops(elapsed);
   UpdateParticles(now);
  }
  void Paint(){
   double c=Math.Clamp(press.x,-.43,1.23);
   double breath=(!pressed&&Now-lastTap>1200)?Math.Sin(Now*.0036)*.007:0;
   scale.ScaleY=1-.098*c+breath;scale.ScaleX=Facing*(1+.054*c-breath*.4);
-  turn.Angle=edgeTilt+Math.Clamp(lean.x+rock.x,-9,9);slide.X=size*(lean.x*.0025-rock.x*.001);
+  double nod=lowWeek&&!pressed&&current=="gpt-onesie/aba-idle.png"?Math.Sin(Now*.00185)*2.8:0;
+  turn.Angle=edgeTilt+nod+Math.Clamp(lean.x+rock.x,-9,9);slide.X=size*(lean.x*.0025-rock.x*.001);
   slide.Y=-edgeHop-size*(lift+.0028*Math.Abs(turn.Angle));
  }
 }

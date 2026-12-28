@@ -4,7 +4,7 @@ internal sealed partial class Pet {
  // The window holds captions and effects. Only the character touches the wall.
  readonly TranslateTransform bodyShift=new(),captionShift=new();
  double ViewWidth=>work.Width/dpi;
- double Radius=>size*(opt.Style()=="gpt-onesie"?.415:.445);
+ double Radius=>size*(ActiveStyle=="gpt-onesie"?.415:.445);
  double Travel=>Math.Max(0,ViewWidth-2*Radius);
  double VerticalTravel=>Math.Max(0,work.Height/dpi-baseHeight-2);
  double RestX=>opt.Dock switch{
@@ -38,7 +38,7 @@ internal sealed partial class Pet {
    double x=vx<=-FlingSpeed?Math.Max(Radius,rawX):
             vx>=FlingSpeed?Math.Min(ViewWidth-Radius,rawX):rawX;
    Place(x,dragY);
-   pose="surprised";poseUntil=t+260;
+   if(!Holding){pose=lowWeek?"aba1":"surprised";poseUntil=t+260;}
    return vx;
  }
  void ReleaseGrip(double vx,long t){
@@ -56,10 +56,10 @@ internal sealed partial class Pet {
      double distance=Math.Min(Travel*.60,Math.Clamp(Math.Abs(vx)*.089,size*.46,size*1.13));
      dest=hitX-direction*distance;
      approachMs=(int)Math.Clamp(gap/Math.Abs(vx)*1000,0,105);
-     pose="dizzy";poseUntil=t+1150;
+     if(!Holding){pose=lowWeek?"aba3":"dizzy";poseUntil=t+1150;}
    }else{
      approachMs=0;
-     if(side!=0){pose="idle-3";poseUntil=t+1600;}
+     if(side!=0&&!Holding){pose=lowWeek?"aba-idle":"idle-3";poseUntil=t+1600;}
    }
    opt.X=Math.Clamp((dest-r)/Math.Max(1,Travel),0,1);
    releaseX=center;
@@ -97,7 +97,7 @@ internal sealed partial class Pet {
    Place(x,RestY);
  }
  // Mirror the resting pose only, so the face turns into the room on both walls.
- double Facing=>!drag&&opt.Dock<0&&(current.EndsWith("idle-3.png",StringComparison.Ordinal)||current.EndsWith("idle-blink.png",StringComparison.Ordinal))?-1:1;
+ double Facing=>current=="gpt-onesie/aba2.png"?-1:!drag&&opt.Dock<0&&(current.EndsWith("idle-3.png",StringComparison.Ordinal)||current.EndsWith("idle-blink.png",StringComparison.Ordinal))?-1:1;
  void AlignCaption(){
    double room=Math.Max(0,(baseWidth-cloud.ActualWidth)/2-3);
    captionShift.X=Math.Clamp(bodyShift.X,-room,room);

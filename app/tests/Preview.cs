@@ -48,14 +48,14 @@ internal sealed partial class Pet {
   }
   var box=(Grid)Content;
   box.Background=Brush("#18151F");
-  rollPatSecret=()=>throw new Exception("unexpected draw during recovery");
+  patRoll=()=>throw new Exception("unexpected draw during recovery");
   for(int j=1;j<=9;j++){
    Touch(j>7);cloud.BeginAnimation(OpacityProperty,null);cloud.Opacity=1;
    if(pose!= (j<8?pokes[j]:j==8?"coaxed":"pat"))throw new Exception("pose "+j);
    Shot(box,"step"+j,(int)Math.Ceiling(Width),(int)Math.Ceiling(Height));
   }
   if(speech.Text!="连接已恢复。")throw new Exception("recovery");
-  rollPatSecret=()=>false;
+  patRoll=()=>99;
   foreach(var style in Options.Keys.Skip(1)){
     opt.Outfit=style;
     for(int j=0;j<patLoop.Length*2;j++){
@@ -68,7 +68,7 @@ internal sealed partial class Pet {
   Touch(false);Touch(true);
   if(speech.Text!=patLoop[0].Line)throw new Exception("poke reset");
   Console.WriteLine("PASS: two full pat loops per costume, recovery and timeout");
-  rollPatSecret=()=>true;
+  patRoll=()=>0;
   foreach(var style in Options.Keys.Skip(1)){
     opt.Outfit=style;secretReadyAt=0;
     foreach(var line in patSecret){
@@ -85,6 +85,13 @@ internal sealed partial class Pet {
   opt.Silent=true;secretReadyAt=0;Touch(true);
   if(secretReadyAt!=0||secretIndex!=0)throw new Exception("silent secret");
   Console.WriteLine("PASS: secret in all costumes, cooldown, resume, timeout, poke and silence");
+  opt=new();
+  opt.Outfit="gpt-onesie";
+  for(int i=1;i<100;i++){
+    secretIndex=patCount=0;secretReadyAt=0;
+    patRoll=()=>i;Touch(true);
+    if(speech.Text!=patLoop[0].Line)throw new Exception("normal pat triggered wrong egg");
+  }
   opt=new();
   var fly=MenuPanel(); Shot(fly,"flyout",258,468); Shot(MenuPanel(true),"clothes",258,468);
   var usage=JsonSerializer.Deserialize<JsonElement>("""
@@ -108,7 +115,7 @@ internal sealed partial class Pet {
    ((Button)((UniformGrid)page.Children[0]).Children[i]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
    Shot(page,"settings"+i,405,615);
   }
-  CheckEdges(folder);
+  CheckEdges(folder);CheckWeek(folder);
   Console.WriteLine("9 poses and 4 settings pages rendered");
  }
 }

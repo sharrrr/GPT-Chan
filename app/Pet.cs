@@ -35,12 +35,12 @@ internal sealed partial class Pet : Window {
   ResizeMode=ResizeMode.NoResize;Focusable=false;Background=null;Title="小肥龙 · Codex";
   var layer=new Grid{ClipToBounds=true};
   var transforms=new TransformGroup();transforms.Children.Add(scale);transforms.Children.Add(turn);transforms.Children.Add(slide);
-  sprite.RenderTransform=transforms;
+  sprite.RenderTransform=drops.RenderTransform=transforms;
   body.RenderTransform=bodyShift;cloud.RenderTransform=captionShift;
   cloud.SizeChanged+=(s,e)=>AlignCaption();
   RenderOptions.SetBitmapScalingMode(sprite,BitmapScalingMode.Linear);
   PrepareParticles();
-  body.Children.Add(sprite);body.Children.Add(sparkles);layer.Children.Add(body);cloud.Child=speech;layer.Children.Add(cloud);Content=layer;
+  body.Children.Add(sprite);body.Children.Add(drops);body.Children.Add(sparkles);layer.Children.Add(body);cloud.Child=speech;layer.Children.Add(cloud);Content=layer;
   body.MouseLeftButtonDown+=(s,e)=>{CloseHud();if(menu!=null){CloseMenu();e.Handled=true;}else Down(s,e);};body.MouseLeftButtonUp+=Up;body.MouseMove+=MovePet;
   body.MouseRightButtonUp+=(s,e)=>{if(!pressed)Menu();e.Handled=true;};
   body.MouseEnter+=(s,e)=>{if(!showingHud)hoverAt=Now;};
@@ -67,9 +67,12 @@ internal sealed partial class Pet : Window {
   switch(t.GetString()){
    case "ready": Compatibility.ReaderState="读取器就绪"; Note("event reader ready");if(!v.GetProperty("available").GetBoolean())reason="找不到 Codex CLI";break;
    case "focus": Compatibility.SessionReady=matched=v.GetProperty("ok").GetBoolean();if(matched)Note("thread matched");break;
+   case "quota":
+    if(matched&&thread!="")ReadWeek(v,UnixMs);
+    break;
    case "hud":
     if(!showingHud||thread==""||v.GetProperty("ticket").GetInt64()!=hudTicket)break;
-    hudData=v;hudNext=0;hudPainted="";RefreshHud();
+    ReadWeek(v,UnixMs);hudData=v;hudNext=0;hudPainted="";RefreshHud();
     break;
    case "pose":
     if(!IsVisible||thread=="")break;
@@ -87,7 +90,7 @@ internal sealed partial class Pet : Window {
  void ChangeThread(string next){
   if(thread==next)return;
   Compatibility.SessionReady=matched=false;thread=next;task="";previousWorking=false;reason="";
-  hudData=default;hudTicket++;hudNext=0;hudPainted="";nextPoll=0;HideBubble();
+  hudData=default;hudTicket++;hudNext=0;hudPainted="";nextPoll=0;if(!Holding)HideBubble();
  }
  void Absent(){
   CloseHud();StopMotion();
@@ -108,7 +111,7 @@ internal sealed partial class Pet : Window {
     foreach(var p in ps)p.Dispose();
     if(found)hostMissing=0;else if(hostMissing==0)hostMissing=now;else if(now-hostMissing>8000){Application.Current.Shutdown();return;}
   }
-  CheckFlyout();
+  ExpireWeek(UnixMs);AdvanceAnswer(now);CheckFlyout();
   var h=CodexFocus.GetForegroundWindow();
   var info=CodexFocus.Latest;
   var target=CodexFocus.Attached;
@@ -131,19 +134,19 @@ internal sealed partial class Pet : Window {
     dpi=factor;work=area;ArrangePet();
   }
   if(!IsVisible){
-   SetImage("idle");Show();Position();Note("visible "+(offline?"local":"normal"));
+   SetImage(Fresh?"fresh":"idle");Show();Position();Note("visible "+(offline?"local":"normal"));
    if(!greeted){Say("盾带了。今天先戳哪边？",4200);greeted=true;}
   }
   CodexFocus.KeepWithHost(handle,attached);
   if(now>=nextPoll){
-    link.Pulse(active&&!controls?thread:"",opt,!offline&&active&&!controls,showingHud,hudTicket);
+    link.Pulse(active&&!controls?thread:"",opt,!offline&&active&&!controls&&!Fresh,showingHud,hudTicket);
     nextPoll=now+480;
   }
   bool running=active&&info!.Running;
   if(active&&running!=previousWorking){previousWorking=running;if(!running&&task!="oops"){task="happy";lastWork=now;}}
   if(now>nextIdle){idleKey=idle[Random.Shared.Next(idle.Length)];nextIdle=now+(idleKey=="sleeping"?8800:4800);}
   if(now>nextBlink){nextBlink=now+Random.Shared.Next(3100,6600);blinkEnd=now+130;}
-  if(opt.Rest>0&&now-restAt>opt.Rest*60000L&&now>quietUntil&&!pressed&&now>bubbleUntil){
+  if(opt.Rest>0&&now-restAt>opt.Rest*60000L&&!Fresh&&now>quietUntil&&!pressed&&now>bubbleUntil){
     restAt=now;Say("眼睛先下班二十秒。我替你盯着。",5200);
   }
   if(now>quietUntil&&now>bubbleUntil&&now-lastWork<500&&(task=="happy"||task=="oops")&&opt.Talk!="安静"&&!opt.Ai){
@@ -151,13 +154,14 @@ internal sealed partial class Pet : Window {
       Say(task=="happy"?"先收盾。保留再举起来的权利。":"先别关，我的盾还顶得住。",2300);
     quietUntil=now+520;
   }
-  if(hoverAt>0&&now-hoverAt>=opt.Hover&&!pressed&&!drag&&!controls&&body.IsMouseOver&&active)OpenHud(false);
+  if(!Holding&&hoverAt>0&&now-hoverAt>=opt.Hover&&!pressed&&!drag&&!controls&&body.IsMouseOver&&active)OpenHud(false);
   if(showingHud)RefreshHud();
   if(now>bubbleUntil&&cloud.IsVisible)HideBubble();
+  QuotaGreeting(now);
   string look=now<poseUntil?pose:
     task!=""&&now-lastWork<(task is "happy" or "oops"?2500:7000)?task:
     running?"thinking":now<blinkEnd?"idle-blink":idleKey;
-  SetImage(EdgeLook(look,now));IdleFrame();
+  SetImage(RestLook(look,now));IdleFrame();
  }
  void ArrangePet(){
    double w=work.Width/dpi,h=work.Height/dpi;
@@ -167,7 +171,7 @@ internal sealed partial class Pet : Window {
    baseHeight=Math.Min(h-6,bodyHeight+106*Math.Clamp(opt.Bubble,65,140)/100d);
    Width=baseWidth;Height=baseHeight;
    body.Height=bodyHeight;body.Width=Math.Min(baseWidth,size*1.10);body.Margin=new Thickness(0);
-   sprite.Height=size;sprite.Width=Math.Min(size*1.04,body.Width);
+   sprite.Height=drops.Height=size;sprite.Width=drops.Width=Math.Min(size*1.04,body.Width);
    speech.FontSize=13*Math.Clamp(opt.Bubble,65,140)/100d;
    cloud.MaxWidth=baseWidth-6;cloud.MaxHeight=baseHeight-size-18;
    cloud.VerticalAlignment=VerticalAlignment.Bottom;cloud.Margin=new Thickness(0,0,0,size*1.14+8);
@@ -177,7 +181,7 @@ internal sealed partial class Pet : Window {
  }
  static SolidColorBrush Brush(string hex)=>new((Color)ColorConverter.ConvertFromString(hex));
  void Say(string msg,int ms=3200,bool manual=false){
-   if(showingHud||opt.Silent&&!manual)return;
+   if(showingHud||opt.Silent&&!manual||Holding&&msg!=requests[9]||Fresh&&msg!=FreshLine)return;
    speech.Text=msg;bubbleUntil=Now+ms;
   speech.FontSize=(manual?11.5:13)*Math.Clamp(opt.Bubble,65,140)/100d;
    bool entering=cloud.Visibility!=Visibility.Visible;

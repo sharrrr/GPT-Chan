@@ -68,7 +68,7 @@ internal static class Program{
  [STAThread] public static int Main(string[] args){
   if(args.Contains("--motion-test")){
    var demo=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
-   var sample=new Pet(true);sample.MotionTest(args.Contains("--rapid"));return demo.Run();
+   var sample=new Pet(true);sample.MotionTest(args.Contains("--rapid"),args.Contains("--weekly-test"));return demo.Run();
   }
   if(args.Contains("--doctor")){Compatibility.Check();return 0;}
   if(args.Contains("--inspect")){

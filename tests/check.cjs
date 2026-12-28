@@ -13,6 +13,11 @@ const emit=r=>fs.appendFileSync(file,JSON.stringify(r)+'\n');
 emit(user);
 const usage={type:'event_msg',timestamp:new Date().toISOString(),payload:{type:'token_count',rate_limits:{primary:{used_percent:18,window_minutes:10080}}}};
 emit(usage);
+const record=secondary=>({type:'event_msg',timestamp:usage.timestamp,payload:{type:'token_count',
+  rate_limits:{primary:{used_percent:99,window_minutes:300},secondary}}});
+assert.deepEqual(quota(record({used_percent:75,window_minutes:10080,resets_at:2000000000})).windows,
+ [{minutes:300,left:1,reset:0},{minutes:10080,left:25,reset:2000000000}]);
+assert.equal(quota(record({used_percent:110,window_minutes:10080})).windows.length,1);
 assert.equal(lookup('test',d),file);
 assert.equal(lookup('other',d),null);
 const initial=read(file);assert.equal(initial.rows.length,1);assert.equal(quota(initial.rows[0]).windows[0].left,82);

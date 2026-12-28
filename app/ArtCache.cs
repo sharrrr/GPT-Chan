@@ -10,8 +10,32 @@ internal sealed partial class Pet {
  string wanted="",loading="";
  bool asynchronous;
  int rasterHeight=336;
- static string ArtKey(string style,string pose)=>pose is "shield" or "helmet" or "reject"
+ static string ArtKey(string style,string pose)=>pose is "fresh" or "shield" or "helmet" or "reject"
    ? pose+".png" : style+"/"+pose+".png";
+ // Each painted strip has square cells. Decode once and share the frozen surface.
+ static (BitmapSource[] frames,int first) LoadGroup(string rel,int height){
+  const string prefix="gpt-onesie/aba";
+  if(rel.Length!=prefix.Length+5||!rel.StartsWith(prefix,StringComparison.Ordinal)||rel[prefix.Length] is <'1' or >'8')
+    return (new[]{DecodeArt(rel,height)},0);
+  int number=rel[prefix.Length]-'0';
+  var strip=number<=3?"123":number<=5?"45":"678";int first=strip[0]-'0';
+  var atlas=DecodeArt("gpt-onesie/aba-"+strip+".png",height);
+  var cells=new BitmapSource[strip.Length];
+  for(int i=0;i<cells.Length;i++){
+    int left=atlas.PixelWidth*i/cells.Length,right=atlas.PixelWidth*(i+1)/cells.Length;
+    var crop=new CroppedBitmap(atlas,new Int32Rect(left,0,right-left,atlas.PixelHeight));crop.Freeze();
+    cells[i]=crop;
+  }
+  return (cells,first);
+ }
+ void CacheGroup(string key,(BitmapSource[] frames,int first) group){
+   for(int i=0;i<group.frames.Length;i++){
+    string id=group.first==0?key:ArtKey("gpt-onesie","aba"+(group.first+i));
+    pictures[id]=group.frames[i];
+    waiting.Remove(id);
+    if(wanted==id){sprite.Source=group.frames[i];current=id;}
+   }
+ }
  static BitmapSource DecodeArt(string rel,int height){
   using var stream=System.IO.File.OpenRead(Program.Asset(rel));
   var image=new BitmapImage();
@@ -28,7 +52,7 @@ internal sealed partial class Pet {
  }
  void EnableArtCache(){
   asynchronous=true;
-  Warm(opt.Style());
+  Warm(ActiveStyle);
   // Prime WPF's CJK shaping and glyph caches while the bubble is hidden.
   if(!opt.Silent){
    speech.Text=lines[2];
@@ -41,8 +65,8 @@ internal sealed partial class Pet {
   if(style==outfit&&height==rasterHeight)return;
   outfit=style;rasterHeight=height;
   pictures.Clear();waiting.Clear();missing.Clear();current="";
-  foreach(var key in new[]{"idle","surprised","dizzy","annoyed","puffed","pat","coaxed","shield","helmet","reject","sleeping","redhot","sulk","idle-blink","thinking","running","happy","writing","reading","searching","drawing","listening","asking","oops","delegating","compact","idle-2","idle-3","drink","stretch","yawn"}){
-    if(style!="gpt-onesie"&&(key is "shield" or "helmet" or "reject"))continue;
+  foreach(var key in new[]{"idle","fresh","aba-idle","aba1","aba2","aba3","aba4","aba5","aba6","aba7","aba8","pat","blank","surprised","dizzy","annoyed","puffed","coaxed","shield","helmet","reject","sleeping","redhot","sulk","idle-blink","thinking","running","happy","writing","reading","searching","drawing","listening","asking","oops","delegating","compact","idle-2","idle-3","drink","stretch","yawn"}){
+    if(style!="gpt-onesie"&&(key.StartsWith("aba",StringComparison.Ordinal)||key is "blank" or "shield" or "helmet" or "reject"))continue;
     waiting.AddLast(ArtKey(style,key));
   }
   foreach(var item in patLoop){
@@ -57,10 +81,9 @@ internal sealed partial class Pet {
    var key=loading=waiting.First.Value;waiting.RemoveFirst();
    string style=outfit;int pixels=rasterHeight;
    try{
-    var ready=await Task.Run(()=>DecodeArt(key,pixels));
+    var ready=await Task.Run(()=>LoadGroup(key,pixels));
     if(style==outfit&&rasterHeight==pixels){
-     pictures[key]=ready;
-     if(wanted==key){sprite.Source=ready;current=key;}
+     CacheGroup(key,ready);
     }
    }catch(OperationCanceledException){return;}
    catch(Exception ex){missing.Add(key);Note("art "+key+" "+ex.GetType().Name);}
@@ -68,7 +91,7 @@ internal sealed partial class Pet {
   }
  }
  void SetImage(string key){
-  var style=opt.Style();
+  var style=ActiveStyle;
   if(asynchronous)Warm(style);
   string rel=wanted=ArtKey(style,key);
   if(current==rel)return;
@@ -79,7 +102,7 @@ internal sealed partial class Pet {
     }
     return;
    }
-   image=pictures[rel]=DecodeArt(rel,rasterHeight);
+   CacheGroup(rel,LoadGroup(rel,rasterHeight));return;
   }
   current=rel;sprite.Source=image;
  }

@@ -61,8 +61,8 @@ function message(r,excerpt){
 }
 function quota(r){
   const p=r.payload,rate=p?.rate_limits;
-  if(r.type!=='event_msg'||p.type!=='token_count'||!rate)return;
-  const windows=[rate.primary,rate.secondary].filter(w=>Number.isFinite(w?.used_percent)).map(w=>({left:Math.max(0,Math.min(100,100-w.used_percent)),minutes:w.window_minutes||0,reset:w.resets_at||0}));
+  if(r.type!=='event_msg'||p?.type!=='token_count'||!rate)return;
+  const windows=[rate.primary,rate.secondary].filter(w=>Number.isFinite(w?.used_percent)&&w.used_percent>=0&&w.used_percent<=100).map(w=>({left:Math.max(0,Math.min(100,100-w.used_percent)),minutes:w.window_minutes||0,reset:w.resets_at||0}));
   if(windows.length)return {windows,at:Date.parse(r.timestamp)||0};
 }
 // On hover only. Read bounded blocks backwards, never enqueue historical
@@ -193,7 +193,13 @@ function main(){
    }
    if(!file)return;
    const chunk=read(file,at),first=at===undefined;at=chunk.pos;
-   if(first){const latest=chunk.rows.filter(r=>quota(r)).pop();if(latest)consume(latest)}
+   if(first){
+     // A more recent 5-hour-only event must not hide the latest weekly sample.
+     const rows=chunk.rows.filter(r=>quota(r));
+     const latest=rows.at(-1),week=rows.findLast(r=>quota(r).windows.some(w=>w.minutes===10080));
+     if(week&&week!==latest)send({type:'quota',...quota(week)});
+     if(latest)consume(latest);
+   }
    else for(const row of chunk.rows)consume(row);
    if(m.hud&&(m.ticket!==lastTicket||lastPos===-1||(at!==lastPos&&Date.now()-statsAt>=1800)||Date.now()-statsAt>=60000)){
     statsAt=Date.now();
