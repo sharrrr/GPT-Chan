@@ -108,6 +108,7 @@ internal sealed partial class Pet {
    ((Button)((UniformGrid)page.Children[0]).Children[i]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
    Shot(page,"settings"+i,405,615);
   }
+  CheckEdges(folder);
   Console.WriteLine("9 poses and 4 settings pages rendered");
  }
 }

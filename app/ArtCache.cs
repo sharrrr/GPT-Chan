@@ -41,7 +41,7 @@ internal sealed partial class Pet {
   if(style==outfit&&height==rasterHeight)return;
   outfit=style;rasterHeight=height;
   pictures.Clear();waiting.Clear();missing.Clear();current="";
-  foreach(var key in new[]{"idle","surprised","annoyed","puffed","pat","coaxed","shield","helmet","reject","sleeping","redhot","sulk","idle-blink","thinking","running","happy","writing","reading","searching","drawing","listening","asking","oops","delegating","compact","idle-2","idle-3","drink","stretch","yawn"}){
+  foreach(var key in new[]{"idle","surprised","dizzy","annoyed","puffed","pat","coaxed","shield","helmet","reject","sleeping","redhot","sulk","idle-blink","thinking","running","happy","writing","reading","searching","drawing","listening","asking","oops","delegating","compact","idle-2","idle-3","drink","stretch","yawn"}){
     if(style!="gpt-onesie"&&(key is "shield" or "helmet" or "reject"))continue;
     waiting.AddLast(ArtKey(style,key));
   }

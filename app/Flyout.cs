@@ -37,6 +37,7 @@ internal sealed partial class Pet {
      var mih=new WindowInteropHelper(m).Handle;
      var petBox=CodexFocus.Bounds(handle);
      if(petBox.IsEmpty){CloseMenu();return;}
+     petBox.Offset(bodyShift.X*dpi,0);
      double margin=4*dpi;
      int width=(int)Math.Min(258*dpi,work.Width-margin*2);
      int height=(int)Math.Min(468*dpi,work.Height-margin*2);
@@ -138,7 +139,7 @@ internal sealed partial class Pet {
    Row("\uE790","#CDB8FF","换衣服",()=>{if(menu!=null)menu.Content=MenuPanel(true);},"more",true);
    Row("\uE74F","#FFB48F","不要说话",()=>{opt.Silent=!opt.Silent;Refresh();},opt.Silent?"check":"");
    Row("\uE735",Mint,"AI 吐槽",()=>{opt.Ai=!opt.Ai;Refresh();Say(opt.Ai?"好。我会谨慎地插嘴。":"收到，暂时只用固定台词。");},opt.Ai?"check":"");
-   Row("\uE744","#A5D6FF","回到右下角",()=>{opt.X=1;opt.Y=-1;Refresh();});
+   Row("\uE744","#A5D6FF","回到右下角",()=>{settleAt=0;opt.Dock=0;opt.X=1;opt.Y=-1;Refresh();});
    stack.Children.Add(Divider());
    Row("\uE713",Muted,"设置…",()=>Dispatcher.BeginInvoke(new Action(()=>Settings())));
    Row("\uE7E8",Muted,"退出小肥龙",()=>Application.Current.Shutdown());
