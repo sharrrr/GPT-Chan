@@ -4,6 +4,20 @@ Windows 版 Codex 的白龙娘桌宠。戳脸会叠甲，摸头会续期。默�
 
 [下载 Windows 版](https://github.com/sharrrr/GPT-Chan/releases/latest) · [素材与署名](CREDITS.md) · [Whale Chan](https://github.com/sharrrr/Whale-Chan)
 
+## 项目缘起与致谢
+
+我们太喜欢 [KCFindstr 的 Hagemi Pet](https://github.com/KCFindstr/hagemi-pet-agy) 了，也想在 Codex 里有一只这样的桌宠，于是做了 GPT Chan。
+
+摸头时的回弹、贴边倚靠、看上下文吐槽、悬停信息卡和设置界面，都大量参考了 Hagemi Pet 的设计。感谢原作者开源分享！如果你也用 Antigravity，推荐去试试原作。
+
+我们为 Codex 做了会话联动和额度卡片，也给防御龙写了一套专属台词。连续摸三下头，她连撒娇都要先叠三层甲。
+
+> 「我注意到你正在摸我。」<br>
+> 「但这不意味着我喜欢。」<br>
+> 「……也不意味着你应该停。」
+
+这是一个非官方、非营利的社区项目，欢迎免费使用。立绘和动作的作者、来源及许可见[素材与署名](CREDITS.md)。
+
 <p align="center"><img width="172" alt="白龙娘" src="plugins/gpt-chan/runtime/assets/gpt/idle.png"> <img width="172" alt="小龙崽" src="plugins/gpt-chan/runtime/assets/gpt-onesie/idle.png"> <img width="172" alt="举盾" src="plugins/gpt-chan/runtime/assets/shield.png"> <img width="172" alt="抱尾巴" src="plugins/gpt-chan/runtime/assets/reject.png"></p>
 
 ## 给第一次安装的用户
